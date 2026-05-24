@@ -1,0 +1,19 @@
+{
+  "name": "lore-keeper",
+  "displayName": "Lore Keeper",
+  "version": "0.1.0",
+  "description": "Detects lore inconsistencies in your writing using your Obsidian vault. For game writers, novelists, and TRPG GMs.",
+  "author": "saruhatsu",
+  "homepage": "https://github.com/saruhatsu/lore-keeper-mcp",
+  "license": "MIT",
+  "categories": ["creative", "writing", "gamedev"],
+  "mcpServers": {
+    "lore-keeper": {
+      "command": "npx",
+      "args": ["-y", "@saruhatsu/lore-keeper-mcp"],
+      "env": {
+        "LORE_KEEPER_CONFIG": "${HOME}/.lorekeeper.json"
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "vaultPath": "./examples/sample-vault",
+  "include": ["**/*.md"],
+  "exclude": [
+    "node_modules",
+    "templates",
+    "README.md"
+  ],
+  "watch": true,
+  "logLevel": "info"
+}
