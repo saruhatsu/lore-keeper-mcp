@@ -1,25 +1,47 @@
 # Lore Keeper
 
 > An MCP server that helps creators detect lore inconsistencies in their writing.
-> 創作の世界観・キャラ設定との矛盾を Claude が指摘してくれる MCP サーバー。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A520-green.svg)](https://nodejs.org/)
 
+[日本語版 README はこちら / Japanese README](README.ja.md)
+
 ---
 
-## What it does / 何ができるか
+## Demo
+
+In the GIF below, a 2-sentence draft contradicts **4 facts** from the lore
+vault. Claude flags all of them after a single `check_consistency` call:
+
+![Lore Keeper demo](demo/lore-keeper-demo.gif)
+
+> The demo vault is in Japanese, but Lore Keeper itself is language-agnostic —
+> it just hands your markdown to Claude, which handles any language Claude supports.
+
+## What it does
 
 Point Lore Keeper at your Obsidian vault of character sheets, world settings,
 and event timelines, and Claude can:
 
-- 執筆中の文章と既存設定の **矛盾を検出**（`check_consistency`）
-- キャラクターの **口調・話し方の逸脱を検出**（`get_character_voice`）
-- 設定資料を **横断検索**（`search_lore`）
-- 単一エントリと関係性を **取得**（`get_lore_entry` / `list_lore_entries`）
+- **Detect inconsistencies** between your draft and existing lore (`check_consistency`)
+- **Detect dialogue / voice drift** for individual characters (`get_character_voice`)
+- **Search across all lore entries** (`search_lore`)
+- **Fetch a single entry with its relations** (`get_lore_entry` / `list_lore_entries`)
 
-ツール本体は LLM を呼びません。Claude Code / Claude Desktop に「材料」を返し、
-判定はあなたが普段使っている Claude 本体が行います（BYOK 設計）。
+## Design: BYOK (Bring Your Own Claude)
+
+Lore Keeper itself does **not** call any LLM. It collects relevant lore from
+your vault, builds a tailored prompt, and hands both to Claude — the one you're
+already running in Claude Code or Claude Desktop. The inference happens in your
+existing session.
+
+This means:
+
+- **No API keys** required
+- **No extra cost** on top of your Claude subscription
+- **Fully transparent**: every tool call is inspectable in Claude's UI
+- The server is **stateless and offline-friendly** (Claude itself still needs network)
 
 ## Quick start
 
@@ -34,8 +56,6 @@ pnpm build
 
 ### 2. Configure
 
-Copy the example config and point `vaultPath` at your Obsidian vault:
-
 ```bash
 cp .lorekeeper.example.json ~/.lorekeeper.json
 # Edit ~/.lorekeeper.json: set "vaultPath" to your real vault path
@@ -44,16 +64,18 @@ cp .lorekeeper.example.json ~/.lorekeeper.json
 `vaultPath` accepts both absolute paths (`/Users/you/Documents/MyVault`) and
 relative paths (`./examples/sample-vault`, resolved against the config file).
 
-### 3. Try it locally
+### 3. Connect from Claude Code
 
 ```bash
-pnpm dev
-# In another terminal, you can probe with mcp-cli or any MCP client.
+claude mcp add lore-keeper \
+  --scope user \
+  --transport stdio \
+  -- node /absolute/path/to/lore-keeper-mcp/dist/index.js
 ```
 
-### 4. Connect from Claude Code
+### 4. Connect from Claude Desktop
 
-Add this to your Claude Code `mcp_servers` config:
+Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json
 {
@@ -69,8 +91,6 @@ Add this to your Claude Code `mcp_servers` config:
 }
 ```
 
-Or, once published to npm, you can use `npx -y @saruhatsu/lore-keeper-mcp`.
-
 ## Configuration
 
 `~/.lorekeeper.json`:
@@ -79,7 +99,7 @@ Or, once published to npm, you can use `npx -y @saruhatsu/lore-keeper-mcp`.
 {
   "vaultPath": "/path/to/your/vault",
   "include": ["**/*.md"],
-  "exclude": [".obsidian", "templates", "node_modules"],
+  "exclude": [".obsidian", "templates", "node_modules", "README.md"],
   "watch": true,
   "logLevel": "info"
 }
@@ -89,7 +109,7 @@ Or, once published to npm, you can use `npx -y @saruhatsu/lore-keeper-mcp`.
 | --- | --- | --- |
 | `vaultPath` | Obsidian vault root directory | (required) |
 | `include` | Glob patterns to include | `["**/*.md"]` |
-| `exclude` | Top-level directory names to skip | `[".obsidian", "templates", "node_modules"]` |
+| `exclude` | File / directory names or globs to skip | `[".obsidian", "templates", "node_modules", "README.md"]` |
 | `watch` | Watch for file changes (Phase 2) | `true` |
 | `logLevel` | Pino log level | `"info"` |
 
@@ -98,10 +118,10 @@ Or, once published to npm, you can use `npx -y @saruhatsu/lore-keeper-mcp`.
 | Tool | Purpose |
 | --- | --- |
 | `ping` | Health check |
-| `list_lore_entries` | List all entries, filtered by type/tags |
-| `get_lore_entry` | Get one entry + related entries |
-| `search_lore` | Substring search over title/aliases/tags/body |
-| `check_consistency` | Collect relevant lore + a Claude prompt for matching against text |
+| `list_lore_entries` | List all entries, filtered by type / tags |
+| `get_lore_entry` | Get a single entry with its related entries |
+| `search_lore` | Substring search over title / aliases / tags / body |
+| `check_consistency` | Collect relevant lore + a Claude prompt to match against given text |
 | `get_character_voice` | Return a character's voice profile + an optional dialogue prompt |
 
 ## Vault format
@@ -114,19 +134,19 @@ for working examples.
 ```markdown
 ---
 type: character
-title: アリス
-aliases: [アリ]
+title: Alice Vesper
+aliases: [Alice]
 tags: [protagonist]
 voice:
-  tone: クールで内省的
-  speechStyle: ですます調、一人称「わたくし」
+  tone: Cool and introspective
+  speechStyle: Formal, uses archaic first-person
 constraints:
-  - 高所恐怖症
+  - Afraid of heights
 ---
 
-# アリス
+# Alice Vesper
 
-身長160cm、銀髪赤目。
+Silver hair, red eyes, 160cm tall.
 ```
 
 ## Development
@@ -147,13 +167,11 @@ pnpm typecheck    # tsc --noEmit
 - [ ] **0.4**: `add_lore_entry` write tool (Pro)
 - [ ] **0.5**: Team-shared vaults (Pro)
 
-技術的な詳細は順次このリポジトリの `docs/` 以下で公開していく予定です。
-
 ## License
 
 [MIT](LICENSE) for the OSS core. Pro features (Notion adapter, write tools,
-team sharing) are distributed separately under a commercial license via BOOTH.
+team sharing) will be distributed separately under a commercial license.
 
 ## Author
 
-saruhatsu ([@saruhatsu](https://x.com/saruhatsu))
+saruhatsu ([@saruhatsu on X](https://x.com/saruhatsu))
